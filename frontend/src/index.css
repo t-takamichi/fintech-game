@@ -1,0 +1,80 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
+
+  --color-space-0: #0d0830;
+  --color-space-1: #170f4a;
+  --color-space-2: #261a6b;
+  --color-nebula: #7c4dff;
+  --color-star: #ffd84d;
+  --color-cyan: #5ce1e6;
+  --color-coral: #ff6b8b;
+  --color-mint: #6ef0b0;
+  --color-ink: #f6f1ff;
+  --color-dim: #b9aee6;
+  --color-paper: #efeaff;
+  --color-paper-ink: #2b2150;
+  --color-paper-dim: #6a5fa0;
+  --color-glass: rgb(255 255 255 / 0.07);
+  --color-glass-line: rgb(255 255 255 / 0.16);
+
+  --text-title: clamp(1.6rem, 3.4vw, 2.4rem);
+
+  --animate-twinkle: twinkle 4.5s ease-in-out infinite alternate;
+  --animate-float: float 7s ease-in-out infinite alternate;
+  --animate-bob: bob 6s ease-in-out infinite alternate;
+  --animate-lift: lift 1.4s ease-in-out infinite alternate;
+  --animate-blink: blink 1.2s ease-in-out infinite;
+  --animate-print: print 0.9s ease-out;
+
+  @keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+  @keyframes float { from { transform: translateY(5px); } to { transform: translateY(-7px); } }
+  @keyframes bob { from { transform: translateY(6px) rotate(-6deg); } to { transform: translateY(-8px) rotate(6deg); } }
+  @keyframes lift { from { transform: translateY(8px) rotate(-8deg); } to { transform: translateY(-10px) rotate(-8deg); } }
+  @keyframes blink { 50% { box-shadow: 0 0 0 3px rgb(255 107 139 / 0.55); } }
+  @keyframes print { from { background: rgb(255 216 77 / 0.5); } to { background: transparent; } }
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply min-h-screen bg-space-0 font-sans text-ink leading-[1.7]; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.5; }
+  :focus-visible { outline: 3px solid var(--color-star); outline-offset: 2px; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full border-2 border-transparent px-[18px] py-2.5 font-bold transition active:translate-y-px; }
+  .btn-star { @apply bg-star text-[#3a2a00] shadow-[0_4px_0_#c79a00] enabled:hover:bg-[#ffe37a]; }
+  .btn-ghost { @apply border-glass-line bg-glass enabled:hover:bg-white/15; }
+  .btn-mint { @apply bg-mint text-[#05382a]; }
+  .btn-coral { @apply bg-coral text-[#4a0a1c]; }
+  .btn-sm { @apply px-3.5 py-1.5 text-sm; }
+  .field { @apply flex flex-col gap-1.5 text-sm font-bold text-dim; }
+  .input { @apply rounded-[10px] border-2 border-glass-line bg-space-0/70 px-3.5 py-2.5 text-base text-ink placeholder:text-dim/55 focus:border-cyan focus:outline-none; }
+}
+
+/* 星空：ユーティリティで書けない多重 radial-gradient だけここに置く */
+.stars-far {
+  background-size: 260px 260px;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 120px, #cfc3ff, transparent),
+    radial-gradient(1.5px 1.5px at 160px 60px, #fff, transparent),
+    radial-gradient(1px 1px at 230px 180px, #fff, transparent),
+    radial-gradient(1px 1px at 60px 210px, #ffe9a0, transparent);
+}
+.stars-near {
+  background-size: 340px 340px;
+  background-image:
+    radial-gradient(2px 2px at 70px 90px, #fff, transparent),
+    radial-gradient(2.5px 2.5px at 250px 40px, #ffd84d, transparent),
+    radial-gradient(2px 2px at 170px 260px, #5ce1e6, transparent);
+}
+.nebula {
+  background:
+    radial-gradient(40% 35% at 18% 22%, rgb(124 77 255 / 0.35), transparent 70%),
+    radial-gradient(35% 30% at 85% 15%, rgb(255 107 139 / 0.2), transparent 70%),
+    radial-gradient(45% 40% at 70% 90%, rgb(92 225 230 / 0.16), transparent 70%);
+}

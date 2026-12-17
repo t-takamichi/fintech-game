@@ -43,7 +43,7 @@ Thumbs.db
 *.sqlite
 
 # Local executables
-server
+/server
 
 # Logs
 *.log

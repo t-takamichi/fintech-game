@@ -35,6 +35,7 @@ func main() {
 
 	echoServer.Use(middleware.Recover())
 	echoServer.Use(middleware.RequestLogger())
+	echoServer.Use(middleware.CORS())
 
 	port := os.Getenv("PORT")
 	if port == "" {

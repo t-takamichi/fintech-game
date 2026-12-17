@@ -178,6 +178,16 @@ func (h *InternalBankAccountHandler) ApplyInterest(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"message": "interest batch applied successfully"})
 }
 
+func (h *InternalBankAccountHandler) AdvanceTurn(c echo.Context) error {
+	ctx := c.Request().Context()
+	bankErr := h.svc.AdvanceTurnBatch(ctx)
+	if bankErr != nil {
+		return c.JSON(http.StatusInternalServerError, bankErr)
+	}
+
+	return c.JSON(http.StatusOK, map[string]string{"message": "turn advanced successfully"})
+}
+
 func (h *InternalBankAccountHandler) Reconcile(c echo.Context) error {
 	ctx := c.Request().Context()
 	inconsistentUserIDs, bankErr := h.svc.ReconcileAccountsBatch(ctx)
@@ -189,4 +199,33 @@ func (h *InternalBankAccountHandler) Reconcile(c echo.Context) error {
 		"message":               "reconciliation batch executed successfully",
 		"inconsistent_user_ids": inconsistentUserIDs,
 	})
+}
+
+type RequestRestartAccount struct {
+	SubjectID    string `json:"subject_id"`
+	InitialScore int    `json:"initial_score"`
+}
+
+// Restart は凍結した口座を新しい冒険用にリセットする
+func (h *InternalBankAccountHandler) Restart(c echo.Context) error {
+	var req RequestRestartAccount
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
+	}
+	if req.SubjectID == "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "subject_id is required"})
+	}
+
+	account, bankErr := h.svc.RestartAccount(c.Request().Context(), req.SubjectID, req.InitialScore)
+	if bankErr != nil {
+		switch bankErr.Type {
+		case domain.ErrorTypeNotFound:
+			return c.JSON(http.StatusNotFound, bankErr)
+		case domain.ErrorTypeAlreadyExists:
+			return c.JSON(http.StatusConflict, bankErr)
+		default:
+			return c.JSON(http.StatusInternalServerError, bankErr)
+		}
+	}
+	return c.JSON(http.StatusOK, account)
 }
