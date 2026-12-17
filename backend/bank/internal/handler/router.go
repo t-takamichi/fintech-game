@@ -19,8 +19,10 @@ func RegisterRoutes(e *echo.Echo, accountHandler *AccountHandler, internalBankAc
 	internal := e.Group("/internal/bank-accounts")
 	internal.POST("/create", internalBankAccountHandler.Create)
 	internal.POST("/initialize", internalBankAccountHandler.Initialize)
+	internal.POST("/restart", internalBankAccountHandler.Restart)
 	internal.POST("/settle", internalBankAccountHandler.Settle)
 	internal.POST("/transaction/execute", internalBankAccountHandler.ExecuteTransaction)
 	internal.POST("/batch/interest", internalBankAccountHandler.ApplyInterest)
+	internal.POST("/batch/advance-turn", internalBankAccountHandler.AdvanceTurn)
 	internal.POST("/batch/reconcile", internalBankAccountHandler.Reconcile)
 }

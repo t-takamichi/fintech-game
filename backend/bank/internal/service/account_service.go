@@ -20,8 +20,10 @@ type AccountService interface {
 	GetAccountHistory(ctx context.Context, subjectID string) ([]domain.Transaction, *domain.BankAccountError)
 	MarkAsPrinted(ctx context.Context, subjectID string, ids []int64) *domain.BankAccountError
 	SettleAccount(ctx context.Context, subjectID string) (domain.Account, *domain.BankAccountError)
+	RestartAccount(ctx context.Context, subjectID string, initialScore int) (domain.Account, *domain.BankAccountError)
 	ExecuteTransaction(ctx context.Context, subjectID string, amount int64, txType string, desc string, idempotencyKey *uuid.UUID) (domain.Account, *domain.BankAccountError)
 	ApplyInterestBatch(ctx context.Context) *domain.BankAccountError
+	AdvanceTurnBatch(ctx context.Context) *domain.BankAccountError
 	ReconcileAccountsBatch(ctx context.Context) ([]uuid.UUID, *domain.BankAccountError)
 }
 
@@ -465,4 +467,74 @@ func (s *accountService) reconcileAccount(ctx context.Context, tx *gorm.DB, m *e
 		return false, err
 	}
 	return true, nil
+}
+
+func (s *accountService) AdvanceTurnBatch(ctx context.Context) *domain.BankAccountError {
+	if err := s.db.WithContext(ctx).Exec("UPDATE accounts_master SET current_turn = current_turn + 1 WHERE is_frozen = false").Error; err != nil {
+		return domain.NewBankAccountError(domain.ErrorTypeInconsistent, err.Error())
+	}
+	return nil
+}
+
+// RestartAccount は口座を新しい冒険のために作り直す（ローン100万円・指定スコア・凍結解除）。
+// 呼び出し側（account サービス）が、精算済みまたはゲームオーバーであることを確認する。
+// 台帳は不変なので、残高は RESTART 取引で 0 に戻し、そのあと初期ローンを付与する。
+// 残高は台帳の合計と一致する状態になるため、整合性チェックで凍結された口座も復旧できる。
+func (s *accountService) RestartAccount(ctx context.Context, subjectID string, initialScore int) (domain.Account, *domain.BankAccountError) {
+	if initialScore < 1 || initialScore > 10 {
+		return domain.Account{}, domain.NewBankAccountError(domain.ErrorTypeInconsistent, "initial_score must be between 1 and 10")
+	}
+
+	const restartLoan = int64(1000000)
+	var master *entity.AccountMaster
+	err := s.withTx(ctx, func(tx *gorm.DB) error {
+		var err error
+		master, err = s.getMasterForUpdate(ctx, tx, subjectID)
+		if err != nil {
+			return err
+		}
+		ledgerSum, err := s.transactionRepository.GetTransactionSumByUserID(ctx, master.UserID)
+		if err != nil {
+			return err
+		}
+		if ledgerSum != 0 {
+			reset := &entity.Transaction{
+				UserID:       master.UserID,
+				Type:         "RESTART",
+				Amount:       -ledgerSum,
+				BalanceAfter: 0,
+				Description:  "冒険のやり直し",
+			}
+			if _, err := s.transactionRepository.CreateTransactionTx(ctx, tx, reset); err != nil {
+				return err
+			}
+		}
+
+		loan := &entity.Transaction{
+			UserID:       master.UserID,
+			Type:         "LOAN",
+			Amount:       restartLoan,
+			BalanceAfter: restartLoan,
+			Description:  "初期ローン",
+		}
+		if _, err := s.transactionRepository.CreateTransactionTx(ctx, tx, loan); err != nil {
+			return err
+		}
+
+		master.AccountBalance.Balance = restartLoan
+		master.AccountBalance.LoanPrincipal = restartLoan
+		if _, err := s.accountBalanceRepository.UpdateAccountBalanceTx(ctx, tx, master.AccountBalance); err != nil {
+			return err
+		}
+
+		master.CreditScore = initialScore
+		master.IsFrozen = false
+		master.CurrentTurn = 0
+		_, err = s.accountRepository.UpdateMasterTx(ctx, tx, master)
+		return err
+	})
+	if err != nil {
+		return domain.Account{}, err
+	}
+	return toDomainAccount(master), nil
 }

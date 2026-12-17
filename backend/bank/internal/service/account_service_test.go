@@ -265,3 +265,43 @@ func TestReconcileAccountsBatch(t *testing.T) {
 		t.Errorf("expected account to be frozen due to inconsistency")
 	}
 }
+
+func TestRestartAccount(t *testing.T) {
+	_, svc := setupTestDB(t)
+	ctx := context.Background()
+
+	subjectID := "test-user-restart"
+	if _, berr := svc.CreateAccount(ctx, subjectID, 3); berr != nil {
+		t.Fatalf("failed to create account: %v", berr)
+	}
+	key := uuid.New()
+	if _, berr := svc.InitializeAccount(ctx, subjectID, &key); berr != nil {
+		t.Fatalf("failed to initialize: %v", berr)
+	}
+
+	// 残高を減らして債務超過のまま精算 → 信用スコア 3-2=1 で凍結
+	if _, berr := svc.ExecuteTransaction(ctx, subjectID, -1500000, "BUY", "テスト購入", nil); berr != nil {
+		t.Fatalf("failed to execute transaction: %v", berr)
+	}
+	frozen, berr := svc.SettleAccount(ctx, subjectID)
+	if berr != nil || !frozen.IsFrozen {
+		t.Fatalf("expected frozen account, got %+v (err=%v)", frozen, berr)
+	}
+
+	acc, berr := svc.RestartAccount(ctx, subjectID, 3)
+	if berr != nil {
+		t.Fatalf("expected restart to succeed, got %v", berr)
+	}
+	if acc.IsFrozen || acc.CreditScore != 3 || acc.CurrentTurn != 0 {
+		t.Errorf("expected fresh unfrozen account with score 3, got %+v", acc)
+	}
+	if acc.Balance != 1000000 || acc.LoanPrincipal != 1000000 {
+		t.Errorf("expected balance/loan 1,000,000, got %d/%d", acc.Balance, acc.LoanPrincipal)
+	}
+
+	// 台帳の合計と残高が一致している（整合性チェックで再凍結されない）
+	inconsistent, berr := svc.ReconcileAccountsBatch(ctx)
+	if berr != nil || len(inconsistent) != 0 {
+		t.Fatalf("expected ledger to stay consistent, got %v (err=%v)", inconsistent, berr)
+	}
+}
